@@ -29,7 +29,7 @@ Open `http://127.0.0.1:8000` in your browser and select **EN**. Installation was
 <details>
 <summary>Run on Windows</summary>
 
-For Windows 10 and 11 on Intel or AMD processors.
+For Windows 10 and 11 on Intel or AMD processors. Tested on a Windows 11 laptop on December 22, 2026; Windows 10 is untested.
 
 1. Install uv once: `winget install --id=astral-sh.uv -e`
 2. Download the repository ZIP from GitHub, right-click it and choose “Extract All”.

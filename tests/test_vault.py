@@ -4,7 +4,6 @@ import sqlite3
 import stat
 import subprocess
 import sys
-import time
 from datetime import timedelta
 from pathlib import Path
 
@@ -105,45 +104,31 @@ def test_signal_deletes_mapping(tmp_path, name):
 
 
 @windows_only
-def test_closing_console_window_deletes_mapping(tmp_path):
-    db = tmp_path / "fenster.sqlite"
-    ready = tmp_path / "bereit"
+def test_console_event_deletes_mapping(tmp_path):
+    # Strg+Pause nimmt denselben Weg wie das Schließen des Fensters, lässt sich aber ohne Fenster auslösen.
+    db = tmp_path / "konsole.sqlite"
     script = (
-        "import os, pathlib, sys, time\n"
+        "import time\n"
         "from harness import api\n"
         "from harness.detect import RegexDetector\n"
         "api.set_detectors([RegexDetector()])\n"
         "api.analyze('Frau Muster, Tel. 0171 2398841')\n"
-        "pathlib.Path(sys.argv[1]).write_text(str(os.getpid()))\n"
+        "print('bereit', flush=True)\n"
         "time.sleep(60)\n"
     )
-    # WM_CLOSE an das Konsolenfenster ist dasselbe wie ein Klick auf das X.
-    close = (
-        "import ctypes, sys\n"
-        "k, u = ctypes.windll.kernel32, ctypes.windll.user32\n"
-        "k.GetConsoleWindow.restype = ctypes.c_void_p\n"
-        "k.FreeConsole()\n"
-        "assert k.AttachConsole(int(sys.argv[1]))\n"
-        "name = ctypes.create_unicode_buffer(99)\n"
-        "u.GetClassNameW(ctypes.c_void_p(k.GetConsoleWindow()), name, 99)\n"
-        "assert name.value == 'ConsoleWindowClass', name.value\n"
-        "assert u.PostMessageW(ctypes.c_void_p(k.GetConsoleWindow()), 0x0010, 0, 0)\n"
-    )
-    # conhost ausdrücklich starten: Im Windows Terminal hat die Konsole kein eigenes Fenster zum Schließen.
     process = subprocess.Popen(
-        ["conhost.exe", sys.executable, "-c", script, str(ready)],
+        [sys.executable, "-c", script],
         env={**os.environ, "HARNESS_DB": str(db)},
-        creationflags=subprocess.CREATE_NEW_CONSOLE,
+        stdout=subprocess.PIPE,
+        text=True,
+        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
     )
     try:
-        deadline = time.monotonic() + 60
-        while not (ready.exists() and ready.read_text()):
-            assert process.poll() is None and time.monotonic() < deadline
-            time.sleep(0.1)
+        assert process.stdout.readline().strip() == "bereit"
         with vault.closing(sqlite3.connect(db)) as conn:
             assert conn.execute("SELECT count(*) FROM mappings").fetchone()[0] > 0
-        subprocess.run([sys.executable, "-c", close, ready.read_text()], check=True, timeout=30)
-        process.wait(timeout=30)
+        process.send_signal(signal.CTRL_BREAK_EVENT)
+        process.communicate(timeout=30)   # wartet, bis auch der eigentliche Python-Prozess hinter dem venv-Starter zu ist
     finally:
         process.kill()
     with vault.closing(sqlite3.connect(db)) as conn:

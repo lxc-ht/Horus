@@ -45,7 +45,7 @@ Die Oberfläche ist nur auf diesem Rechner erreichbar (127.0.0.1), nicht im Netz
 <details>
 <summary>Auf Windows starten</summary>
 
-Für Windows 10 und 11 mit Intel- oder AMD-Prozessor.
+Für Windows 10 und 11 mit Intel- oder AMD-Prozessor. Getestet am 22.12.2026 auf einem Laptop mit Windows 11; Windows 10 ist nicht getestet.
 
 1. **uv installieren** (einmalig, in der Eingabeaufforderung):
 
