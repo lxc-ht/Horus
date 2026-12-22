@@ -31,9 +31,9 @@ Open `http://127.0.0.1:8000` in your browser and select **EN**. Installation was
 
 For Windows 10 and 11 on Intel or AMD processors. Tested on a Windows 11 laptop on December 22, 2026; Windows 10 is untested.
 
-1. Install uv once: `winget install --id=astral-sh.uv -e`
-2. Download the repository ZIP from GitHub, right-click it and choose “Extract All”.
-3. Double-click `Horus starten.bat`. Horus opens in your browser; select **EN** for English. Close the window to stop Horus.
+1. [Download the Horus preview for Windows](https://github.com/lxc-ht/Horus/releases/download/v0.1.0-preview.2/Horus-Windows-x64.zip).
+2. Right-click the ZIP and choose “Extract All”.
+3. Double-click `Horus starten.bat`. The first launch requires internet access and several gigabytes of free space. Horus opens in your browser; select **EN** for English. Close the window to stop Horus.
 
 If Windows SmartScreen appears, choose “More info”, then “Run anyway”. The file is not signed. The original values are stored in `%LOCALAPPDATA%\Horus`, which OneDrive does not upload.
 

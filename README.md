@@ -4,7 +4,7 @@
 
 **Horus ersetzt sensible Angaben lokal durch Platzhalter.** Aus „Erika Musterfrau“ wird zum Beispiel `[PERSON_1]`. Du prüfst den maskierten Text, bevor du ihn an einen Chatbot weitergibst. Horus setzt die Originalwerte in der Antwort anschließend lokal wieder ein.
 
-[English](README.en.md) · [Auf dem Mac starten](#schnellstart) · [Ablauf ansehen](#so-funktioniert-es) · [Grenzen kennen](#grenzen)
+[English](README.en.md) · [Auf dem Mac starten](#schnellstart) · [Auf Windows starten](#windows) · [Ablauf ansehen](#so-funktioniert-es) · [Grenzen kennen](#grenzen)
 
 ## Schnellstart
 
@@ -42,21 +42,20 @@ Die Oberfläche ist nur auf diesem Rechner erreichbar (127.0.0.1), nicht im Netz
 
 </details>
 
+### Windows
+
 <details>
 <summary>Auf Windows starten</summary>
 
 Für Windows 10 und 11 mit Intel- oder AMD-Prozessor. Getestet am 22.12.2026 auf einem Laptop mit Windows 11; Windows 10 ist nicht getestet.
 
-1. **uv installieren** (einmalig, in der Eingabeaufforderung):
-
-   ```bat
-   winget install --id=astral-sh.uv -e
-   ```
-
-2. **Horus herunterladen:** oben auf dieser Seite „Code“ → „Download ZIP“. Danach Rechtsklick auf das ZIP → „Alle extrahieren“.
-3. **Starten:** Doppelklick auf `Horus starten.bat`. Der Browser öffnet sich von selbst. Das schwarze Fenster bleibt offen, solange Horus läuft. Zum Beenden das Fenster schließen.
+1. [Horus für Windows herunterladen](https://github.com/lxc-ht/Horus/releases/download/v0.1.0-preview.2/Horus-Windows-x64.zip). Das Paket ist eine Vorschau.
+2. **Entpacken:** Rechtsklick auf das ZIP → „Alle extrahieren“.
+3. **Starten:** Doppelklick auf `Horus starten.bat`. Beim ersten Start lädt Horus die nötigen Pakete und das Erkennungsmodell. Dafür brauchst du Internet und mehrere GB freien Speicher. Der Browser öffnet sich von selbst. Das schwarze Fenster bleibt offen, solange Horus läuft. Zum Beenden das Fenster schließen.
 
 Zeigt Windows „Der Computer wurde durch Windows geschützt“: „Weitere Informationen“ → „Trotzdem ausführen“. Die Datei ist nicht signiert.
+
+Startest du aus dem Repository statt aus dem Paket, installiere vorher einmal uv: `winget install --id=astral-sh.uv -e`
 
 Fehlt die „Visual C++ Redistributable“, nennt Horus den Link zum [Download bei Microsoft](https://aka.ms/vs/17/release/vc_redist.x64.exe).
 
