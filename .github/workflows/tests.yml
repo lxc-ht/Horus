@@ -60,14 +60,27 @@ jobs:
           taskkill /T /F /PID $start.Id
           exit $code
 
+  paket:   # TEMPORAER, wird vor dem Merge entfernt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: scripts/package-windows.sh out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paket
+          path: out
+
   windows-echt:   # TEMPORAER, wird vor dem Merge entfernt
+    needs: paket
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: paket
+          path: out
       - name: Paket bauen und mit echtem Modell pruefen
         run: |
-          bash scripts/package-windows.sh out
           Expand-Archive out/Horus-Windows-x64.zip -DestinationPath "$env:USERPROFILE\Mein Ordner"
           cd "$env:USERPROFILE\Mein Ordner\Horus"
           $env:HORUS_NO_BROWSER = "1"
