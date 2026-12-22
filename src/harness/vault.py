@@ -47,10 +47,16 @@ def normalize(value: str) -> str:
 
 
 def db_path() -> Path:
-    """HARNESS_DB oder data/vault.sqlite im Repo (bei Installation außerhalb: im Arbeitsverzeichnis)."""
+    """HARNESS_DB oder data/vault.sqlite im Repo (bei Installation außerhalb: im Arbeitsverzeichnis).
+
+    Unter Windows liegt die Datei in %LOCALAPPDATA%\\Horus: chmod schützt dort nicht, dieser Ordner
+    gehört aber nur dem Benutzer und wird anders als Desktop und Dokumente nicht von OneDrive hochgeladen.
+    """
     env = os.environ.get("HARNESS_DB")
     if env:
         return Path(env)
+    if os.name == "nt":
+        return Path(os.environ["LOCALAPPDATA"]) / "Horus" / "vault.sqlite"
     root = Path(__file__).resolve().parents[2]
     base = root if (root / "pyproject.toml").exists() else Path.cwd()
     return base / "data" / "vault.sqlite"
@@ -59,7 +65,7 @@ def db_path() -> Path:
 def _connect() -> sqlite3.Connection:
     path = db_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    # Die Datei enthält die Originalwerte im Klartext: nur der Besitzer darf sie lesen.
+    # Die Datei enthält die Originalwerte im Klartext: nur der Besitzer darf sie lesen (Windows: siehe db_path).
     path.touch(mode=0o600, exist_ok=True)
     path.chmod(0o600)
     conn = sqlite3.connect(path)

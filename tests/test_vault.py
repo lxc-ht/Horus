@@ -4,12 +4,18 @@ import sqlite3
 import stat
 import subprocess
 import sys
+import time
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 
 from harness import api, vault
 from harness.detect import RegexDetector
+
+
+posix_only = pytest.mark.skipif(os.name == "nt", reason="Signale und Dateirechte gibt es unter Windows so nicht")
+windows_only = pytest.mark.skipif(os.name != "nt", reason="nur Windows")
 
 
 def _session_ids():
@@ -79,6 +85,7 @@ def test_kennung_is_masked_and_restored():
     assert api.restore(result.session_id, f"Die {placeholder} stimmt.").text == "Die 12 345 678 901 stimmt."
 
 
+@posix_only
 @pytest.mark.parametrize("name", ["SIGTERM", "SIGHUP"])
 def test_signal_deletes_mapping(tmp_path, name):
     db = tmp_path / "signal.sqlite"
@@ -97,6 +104,55 @@ def test_signal_deletes_mapping(tmp_path, name):
         assert conn.execute("SELECT count(*) FROM sessions").fetchone()[0] == 0
 
 
+@windows_only
+def test_closing_console_window_deletes_mapping(tmp_path):
+    db = tmp_path / "fenster.sqlite"
+    ready = tmp_path / "bereit"
+    script = (
+        "import pathlib, sys, time\n"
+        "from harness import api\n"
+        "from harness.detect import RegexDetector\n"
+        "api.set_detectors([RegexDetector()])\n"
+        "api.analyze('Frau Muster, Tel. 0171 2398841')\n"
+        "pathlib.Path(sys.argv[1]).touch()\n"
+        "time.sleep(60)\n"
+    )
+    # WM_CLOSE an das Konsolenfenster ist dasselbe wie ein Klick auf das X.
+    close = (
+        "import ctypes, sys\n"
+        "k, u = ctypes.windll.kernel32, ctypes.windll.user32\n"
+        "k.GetConsoleWindow.restype = ctypes.c_void_p\n"
+        "k.FreeConsole()\n"
+        "assert k.AttachConsole(int(sys.argv[1]))\n"
+        "assert u.PostMessageW(ctypes.c_void_p(k.GetConsoleWindow()), 0x0010, 0, 0)\n"
+    )
+    process = subprocess.Popen(
+        [sys.executable, "-c", script, str(ready)],
+        env={**os.environ, "HARNESS_DB": str(db)},
+        creationflags=subprocess.CREATE_NEW_CONSOLE,
+    )
+    try:
+        deadline = time.monotonic() + 60
+        while not ready.exists():
+            assert process.poll() is None and time.monotonic() < deadline
+            time.sleep(0.1)
+        with vault.closing(sqlite3.connect(db)) as conn:
+            assert conn.execute("SELECT count(*) FROM mappings").fetchone()[0] > 0
+        subprocess.run([sys.executable, "-c", close, str(process.pid)], check=True, timeout=30)
+        process.wait(timeout=30)
+    finally:
+        process.kill()
+    with vault.closing(sqlite3.connect(db)) as conn:
+        assert conn.execute("SELECT count(*) FROM mappings").fetchone()[0] == 0
+        assert conn.execute("SELECT count(*) FROM sessions").fetchone()[0] == 0
+
+
+@windows_only
+def test_windows_database_is_in_private_user_folder(monkeypatch):
+    monkeypatch.delenv("HARNESS_DB")
+    assert vault.db_path() == Path(os.environ["LOCALAPPDATA"]) / "Horus" / "vault.sqlite"
+
+
 def test_partial_overlap_warns():
     api.set_detectors([RegexDetector()])
     result = api.analyze("Kontakt Max Muster Haus.")
@@ -113,11 +169,15 @@ def test_term_inside_existing_mask_does_not_warn():
     result = api.add_manual(result.session_id, "Max Muster", "PERSON")
     result = api.add_manual(result.session_id, "Max", "PERSON")
     assert not any("nicht vollständig" in w for w in result.warnings)
+
+
+@posix_only
 def test_database_is_readable_only_by_owner():
     vault.create_session()
     assert stat.S_IMODE(vault.db_path().stat().st_mode) == 0o600
 
 
+@posix_only
 def test_existing_database_with_open_rights_is_tightened():
     vault.create_session()
     vault.db_path().chmod(0o644)

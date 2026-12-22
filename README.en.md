@@ -26,6 +26,19 @@ Open `http://127.0.0.1:8000` in your browser and select **EN**. Installation was
 
 </details>
 
+<details>
+<summary>Run on Windows</summary>
+
+For Windows 10 and 11 on Intel or AMD processors.
+
+1. Install uv once: `winget install --id=astral-sh.uv -e`
+2. Download the repository ZIP from GitHub, right-click it and choose “Extract All”.
+3. Double-click `Horus starten.bat`. Horus opens in your browser; select **EN** for English. Close the window to stop Horus.
+
+If Windows SmartScreen appears, choose “More info”, then “Run anyway”. The file is not signed. The original values are stored in `%LOCALAPPDATA%\Horus`, which OneDrive does not upload.
+
+</details>
+
 ## How it works
 
 Mara Lindner submitted her documents. You want a chatbot to draft an acknowledgment. The name and email address are fictional.

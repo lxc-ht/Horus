@@ -34,3 +34,59 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl --retry 20 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://127.0.0.1:8000/api/status
           uv run --locked --extra web --group browser python -m web.test_ui
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      HF_HUB_OFFLINE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.7"
+      - name: Kern testen
+        run: uv run --locked python -m pytest
+      - name: Web-API testen
+        run: uv run --locked --extra web python -m web.test_app
+      - name: Startdatei testen
+        env:
+          HARNESS_FAKE: "1"
+          HORUS_NO_BROWSER: "1"
+        run: |
+          $start = Start-Process -FilePath '.\Horus starten.bat' -PassThru
+          curl.exe --retry 60 --retry-all-errors --retry-delay 1 --fail --silent --show-error http://127.0.0.1:8000/api/status
+          $code = $LASTEXITCODE
+          taskkill /T /F /PID $start.Id
+          exit $code
+
+  windows-echt:   # TEMPORAER, wird vor dem Merge entfernt
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Paket bauen und mit echtem Modell pruefen
+        run: |
+          bash scripts/package-windows.sh out
+          Expand-Archive out/Horus-Windows-x64.zip -DestinationPath "$env:USERPROFILE\Mein Ordner"
+          cd "$env:USERPROFILE\Mein Ordner\Horus"
+          $env:HORUS_NO_BROWSER = "1"
+          $t = Get-Date
+          $start = Start-Process -FilePath '.\Horus starten.bat' -PassThru
+          for ($i=0; $i -lt 600; $i++) { if ((curl.exe -s --max-time 1 http://127.0.0.1:8000/api/status) -match 'fake') { break }; Start-Sleep 1 }
+          "Server bereit nach $(((Get-Date)-$t).TotalSeconds) s"
+          $body = @{ text = [IO.File]::ReadAllText("$pwd\examples\kanzlei.txt") } | ConvertTo-Json
+          $r = Invoke-RestMethod http://127.0.0.1:8000/api/analyze -Method Post -ContentType 'application/json; charset=utf-8' -Body $body -TimeoutSec 900
+          "Analyse fertig nach $(((Get-Date)-$t).TotalSeconds) s, Ersetzungen: $($r.replacements.Count)"
+          $r.masked_text
+          $count = "import sqlite3,os; c=sqlite3.connect(os.path.join(os.environ['LOCALAPPDATA'],'Horus','vault.sqlite')); print(c.execute('select count(*) from mappings').fetchone()[0])"
+          $py = ".\.venv\Scripts\python.exe"
+          "Zuordnungen vorher: $(& $py -c $count)"
+          $close = "import ctypes,sys; k,u=ctypes.windll.kernel32,ctypes.windll.user32; k.GetConsoleWindow.restype=ctypes.c_void_p; k.FreeConsole(); assert k.AttachConsole(int(sys.argv[1])); assert u.PostMessageW(ctypes.c_void_p(k.GetConsoleWindow()),0x10,0,0)"
+          & $py -c $close $start.Id
+          Start-Sleep 8
+          $after = & $py -c $count
+          "Zuordnungen nach dem Schliessen: $after"
+          icacls "$env:LOCALAPPDATA\Horus\vault.sqlite"
+          "{0:N0} MB .venv" -f ((Get-ChildItem .venv -Recurse -File | Measure-Object Length -Sum).Sum/1MB)
+          if ($after -ne "0" -or $r.replacements.Count -lt 5) { exit 1 }

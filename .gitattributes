@@ -1,0 +1,2 @@
+# cmd braucht Windows-Zeilenenden, auch im ZIP von GitHub.
+*.bat text eol=crlf
