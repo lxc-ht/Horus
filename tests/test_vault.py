@@ -5,11 +5,16 @@ import stat
 import subprocess
 import sys
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 
 from harness import api, vault
 from harness.detect import RegexDetector
+
+
+posix_only = pytest.mark.skipif(os.name == "nt", reason="Signale und Dateirechte gibt es unter Windows so nicht")
+windows_only = pytest.mark.skipif(os.name != "nt", reason="nur Windows")
 
 
 def _session_ids():
@@ -79,6 +84,7 @@ def test_kennung_is_masked_and_restored():
     assert api.restore(result.session_id, f"Die {placeholder} stimmt.").text == "Die 12 345 678 901 stimmt."
 
 
+@posix_only
 @pytest.mark.parametrize("name", ["SIGTERM", "SIGHUP"])
 def test_signal_deletes_mapping(tmp_path, name):
     db = tmp_path / "signal.sqlite"
@@ -97,6 +103,45 @@ def test_signal_deletes_mapping(tmp_path, name):
         assert conn.execute("SELECT count(*) FROM sessions").fetchone()[0] == 0
 
 
+@windows_only
+def test_console_event_deletes_mapping(tmp_path):
+    # Strg+Pause nimmt denselben Weg wie das Schließen des Fensters, lässt sich aber ohne Fenster auslösen.
+    db = tmp_path / "konsole.sqlite"
+    script = (
+        "import time\n"
+        "from harness import api\n"
+        "from harness.detect import RegexDetector\n"
+        "api.set_detectors([RegexDetector()])\n"
+        "api.analyze('Frau Muster, Tel. 0171 2398841')\n"
+        "print('bereit', flush=True)\n"
+        "time.sleep(60)\n"
+    )
+    process = subprocess.Popen(
+        [sys.executable, "-c", script],
+        env={**os.environ, "HARNESS_DB": str(db)},
+        stdout=subprocess.PIPE,
+        text=True,
+        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
+    )
+    try:
+        assert process.stdout.readline().strip() == "bereit"
+        with vault.closing(sqlite3.connect(db)) as conn:
+            assert conn.execute("SELECT count(*) FROM mappings").fetchone()[0] > 0
+        process.send_signal(signal.CTRL_BREAK_EVENT)
+        process.communicate(timeout=30)   # wartet, bis auch der eigentliche Python-Prozess hinter dem venv-Starter zu ist
+    finally:
+        process.kill()
+    with vault.closing(sqlite3.connect(db)) as conn:
+        assert conn.execute("SELECT count(*) FROM mappings").fetchone()[0] == 0
+        assert conn.execute("SELECT count(*) FROM sessions").fetchone()[0] == 0
+
+
+@windows_only
+def test_windows_database_is_in_private_user_folder(monkeypatch):
+    monkeypatch.delenv("HARNESS_DB")
+    assert vault.db_path() == Path(os.environ["LOCALAPPDATA"]) / "Horus" / "vault.sqlite"
+
+
 def test_partial_overlap_warns():
     api.set_detectors([RegexDetector()])
     result = api.analyze("Kontakt Max Muster Haus.")
@@ -113,11 +158,15 @@ def test_term_inside_existing_mask_does_not_warn():
     result = api.add_manual(result.session_id, "Max Muster", "PERSON")
     result = api.add_manual(result.session_id, "Max", "PERSON")
     assert not any("nicht vollständig" in w for w in result.warnings)
+
+
+@posix_only
 def test_database_is_readable_only_by_owner():
     vault.create_session()
     assert stat.S_IMODE(vault.db_path().stat().st_mode) == 0o600
 
 
+@posix_only
 def test_existing_database_with_open_rights_is_tightened():
     vault.create_session()
     vault.db_path().chmod(0o644)

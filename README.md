@@ -31,7 +31,7 @@ git clone https://github.com/lxc-ht/Horus.git
 
 Blockiert macOS das Öffnen, weil die Datei aus dem Internet kommt: Systemeinstellungen → Datenschutz & Sicherheit → „Trotzdem öffnen“.
 
-**Ohne Doppelklick**, zum Beispiel auf Windows oder Linux (dort nicht getestet), im Horus-Ordner:
+**Ohne Doppelklick**, zum Beispiel auf Linux, im Horus-Ordner:
 
 ```bash
 uv sync
@@ -39,6 +39,28 @@ uv run --locked --extra web uvicorn web.app:app --host 127.0.0.1 --port 8000
 ```
 
 Die Oberfläche ist nur auf diesem Rechner erreichbar (127.0.0.1), nicht im Netzwerk.
+
+</details>
+
+<details>
+<summary>Auf Windows starten</summary>
+
+Für Windows 10 und 11 mit Intel- oder AMD-Prozessor. Getestet am 22.12.2026 auf einem Laptop mit Windows 11; Windows 10 ist nicht getestet.
+
+1. **uv installieren** (einmalig, in der Eingabeaufforderung):
+
+   ```bat
+   winget install --id=astral-sh.uv -e
+   ```
+
+2. **Horus herunterladen:** oben auf dieser Seite „Code“ → „Download ZIP“. Danach Rechtsklick auf das ZIP → „Alle extrahieren“.
+3. **Starten:** Doppelklick auf `Horus starten.bat`. Der Browser öffnet sich von selbst. Das schwarze Fenster bleibt offen, solange Horus läuft. Zum Beenden das Fenster schließen.
+
+Zeigt Windows „Der Computer wurde durch Windows geschützt“: „Weitere Informationen“ → „Trotzdem ausführen“. Die Datei ist nicht signiert.
+
+Fehlt die „Visual C++ Redistributable“, nennt Horus den Link zum [Download bei Microsoft](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+
+Die Zuordnung mit den Originalwerten liegt unter Windows in `%LOCALAPPDATA%\Horus`, damit OneDrive sie nicht mit hochlädt.
 
 </details>
 

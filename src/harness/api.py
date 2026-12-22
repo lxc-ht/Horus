@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import atexit
 import logging
+import os
 import re
 import signal
 import sys
@@ -80,6 +81,19 @@ if threading.current_thread() is threading.main_thread():
         _signal = getattr(signal, _name, None)   # SIGHUP gibt es unter Windows nicht
         if _signal is not None and signal.getsignal(_signal) == signal.SIG_DFL:
             signal.signal(_signal, lambda signum, _frame: sys.exit(128 + signum))
+
+if os.name == "nt":
+    import ctypes
+
+    def _on_console_event(event: int) -> bool:
+        # Fenster zu, Abmelden, Herunterfahren: Windows beendet den Prozess danach sofort, ohne atexit.
+        if event != signal.CTRL_C_EVENT:
+            vault.delete_sessions(list(_sessions))
+        return False   # danach die normale Behandlung
+
+    # Die Referenz muss bleiben, sonst ruft Windows freigegebenen Speicher auf.
+    _console_handler = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_uint)(_on_console_event)
+    ctypes.windll.kernel32.SetConsoleCtrlHandler(_console_handler, True)
 
 
 def set_detectors(detectors: list[Detector] | None) -> None:
