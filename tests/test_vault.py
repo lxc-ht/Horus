@@ -109,12 +109,12 @@ def test_closing_console_window_deletes_mapping(tmp_path):
     db = tmp_path / "fenster.sqlite"
     ready = tmp_path / "bereit"
     script = (
-        "import pathlib, sys, time\n"
+        "import os, pathlib, sys, time\n"
         "from harness import api\n"
         "from harness.detect import RegexDetector\n"
         "api.set_detectors([RegexDetector()])\n"
         "api.analyze('Frau Muster, Tel. 0171 2398841')\n"
-        "pathlib.Path(sys.argv[1]).touch()\n"
+        "pathlib.Path(sys.argv[1]).write_text(str(os.getpid()))\n"
         "time.sleep(60)\n"
     )
     # WM_CLOSE an das Konsolenfenster ist dasselbe wie ein Klick auf das X.
@@ -124,21 +124,25 @@ def test_closing_console_window_deletes_mapping(tmp_path):
         "k.GetConsoleWindow.restype = ctypes.c_void_p\n"
         "k.FreeConsole()\n"
         "assert k.AttachConsole(int(sys.argv[1]))\n"
+        "name = ctypes.create_unicode_buffer(99)\n"
+        "u.GetClassNameW(ctypes.c_void_p(k.GetConsoleWindow()), name, 99)\n"
+        "assert name.value == 'ConsoleWindowClass', name.value\n"
         "assert u.PostMessageW(ctypes.c_void_p(k.GetConsoleWindow()), 0x0010, 0, 0)\n"
     )
+    # conhost ausdrücklich starten: Im Windows Terminal hat die Konsole kein eigenes Fenster zum Schließen.
     process = subprocess.Popen(
-        [sys.executable, "-c", script, str(ready)],
+        ["conhost.exe", sys.executable, "-c", script, str(ready)],
         env={**os.environ, "HARNESS_DB": str(db)},
         creationflags=subprocess.CREATE_NEW_CONSOLE,
     )
     try:
         deadline = time.monotonic() + 60
-        while not ready.exists():
+        while not (ready.exists() and ready.read_text()):
             assert process.poll() is None and time.monotonic() < deadline
             time.sleep(0.1)
         with vault.closing(sqlite3.connect(db)) as conn:
             assert conn.execute("SELECT count(*) FROM mappings").fetchone()[0] > 0
-        subprocess.run([sys.executable, "-c", close, str(process.pid)], check=True, timeout=30)
+        subprocess.run([sys.executable, "-c", close, ready.read_text()], check=True, timeout=30)
         process.wait(timeout=30)
     finally:
         process.kill()
